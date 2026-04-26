@@ -1,0 +1,33 @@
+﻿using System.Text.Json;
+
+class Program
+{
+    static void Main()
+    {
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var json = File.ReadAllText(Path.Combine(baseDir, "template.json"));
+        var template = JsonSerializer.Deserialize<Template>(
+            json,
+            new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            }
+        )!;
+
+        var product = new Product
+        {
+            Name = "Organic Bananas",
+            Price = "£1.99"
+        };
+
+        Directory.CreateDirectory("output");
+
+        var fileName = "output/label.png";
+
+        Renderer.Render(template, product, fileName);
+
+        Console.WriteLine($"Rendered {Path.Combine(baseDir, fileName)}");
+        Console.WriteLine("Press any key to exit...");
+        Console.ReadKey();
+    }
+}

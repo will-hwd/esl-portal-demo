@@ -1,0 +1,37 @@
+{
+  "version": "1",
+  "width": 400,
+  "height": 200,
+  "background": "#ffffff",
+  "elements": [
+    {
+      "type": "text",
+      "binding": "product.price",
+      "box": { "x": 0, "y": 0, "width": 200, "height": 100 },
+      "style": {
+        "fontFamily": "Arial",
+        "fontWeight": "bold",
+        "letterSpacing": 0
+      },
+      "fit": {
+        "mode": "shrink-to-fit",
+        "maxFontSize": 48,
+        "minFontSize": 10,
+        "step": 1,
+        "multiline": false
+      }
+    },
+    {
+      "type": "text",
+      "binding": "product.price",
+      "box": { "x": 0, "y": 100, "width": 200, "height": 100 },
+      "style": {
+        "fontFamily": "Arial",
+        "fontWeight": "bold"
+      },
+      "transform": {
+        "fitMode": "stretch"
+      }
+    }
+  ]
+}
