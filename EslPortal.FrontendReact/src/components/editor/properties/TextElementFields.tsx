@@ -8,6 +8,20 @@ export function TextElementFields({ element }: { element: TextElement }) {
   return (
     <div className="flex flex-col gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-700">
       <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+        Font size
+        <input
+          type="number"
+          min={0}
+          value={element.fontSize ?? 0}
+          onChange={(e) =>
+            updateElement(element.id, {
+              fontSize: Number.parseInt(e.target.value, 10) || 0,
+            })
+          }
+          className="rounded border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-600 dark:bg-zinc-900"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
         Content / template
         <textarea
           rows={3}

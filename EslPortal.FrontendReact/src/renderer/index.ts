@@ -1,7 +1,5 @@
 export type {
   CanvasModel,
-  EditorRendererCallbacks,
-  EditorRendererProps,
   ElementGeometryUpdate,
   PaletteGhostModel,
   ViewportModel,

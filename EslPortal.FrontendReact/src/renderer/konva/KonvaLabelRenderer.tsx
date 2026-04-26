@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Rect, Stage, Transformer, type KonvaNodeComponent, type StageProps } from "react-konva";
 import type Konva from "konva";
-import { KonvaLabelShape } from "./KonvaLabelShape";
-import type { EditorRendererProps } from "../types";
+import { KonvaLabelElement } from "./KonvaLabelElement";
 import { KonvaPaletteGhost } from "./KonvaPaletteGhost";
 import { useEditorContext, type DropEventDetail } from "../../useEditorContext";
 
@@ -21,22 +20,31 @@ function stageToCanvas(
   };
 }
 
+interface EditorRendererProps {
+  // pixel size of the Stage wrapper
+  stageWidth: number;
+  stageHeight: number;
+}
+
 export function KonvaLabelRenderer({
-  elements,
-  canvas,
-  selectedElementIds,
-  bindings,
-  paletteTool,
-  viewport,
   stageWidth,
-  stageHeight,
-  onSelectElements,
-  onElementDragCommit,
-  onElementsTransformCommit,
-  onViewportChange,
-  onDropFromPalette,
-  onPalettePointerCanvas,
+  stageHeight
 }: EditorRendererProps) {
+
+  const {
+    elements,
+    canvas,
+    selectedElementIds,
+    bindings,
+    paletteTool,
+    viewport,
+    selectElements,
+    updateElement,
+    updateElementsGeometry,
+    addElementAt,
+    setViewport,
+    onPalettePointerCanvas
+  } = useEditorContext();
 
 
   const [showMousePosition, setShowMousePosition] = useState(false);
@@ -44,31 +52,29 @@ export function KonvaLabelRenderer({
   const [stageMouse, setStageMouse] = useState({ x: 0, y: 0 }); // mouse position relative to Stage (Konva world)
   const [canvasMouse, setCanvasMouse] = useState<{ x: number; y: number } | null>(null); // mouse position relative to Canvas (label)
 
-  const shapeRefs = useRef<Record<string, Konva.Node | null>>({});
-  const trRef = useRef<Konva.Transformer>(null);
-  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  
   const stageRef = useRef<Konva.Stage>(null);
 
+  // esl:drop-element event, dispatched by EditorContext on dropping an element
   useEffect(() => {
     const handler = (e: Event) => {
       const event = e as CustomEvent<DropEventDetail>;
-      const { tool, x, y } = event.detail;
+      const { tool } = event.detail;
+
       endPan();
+
       const p = stageRef.current?.getPointerPosition();
       if(!p){
-        //console.log("Unable to get position from stage getPointerPosition");
         return;
       }
-      const c = stageToCanvas(p.x, p.y, viewport);
-      const inside =
-        c.x >= 0 && c.y >= 0 && c.x <= canvas.width && c.y <= canvas.height;
 
-      //console.log("received esl:drop-element event with", tool, "at", x, y);
-      //console.log("stage pointer position:", p.x, p.y, "canvas position:", c.x, c.y, "inside?", inside)
-      //console.log("canvas width and height:", canvas.width, canvas.height)
-      if (inside) onDropFromPalette(tool, c.x, c.y);
+      const c = stageToCanvas(p.x, p.y, viewport);
+      const inside = c.x >= 0 && c.y >= 0 && c.x <= canvas.width && c.y <= canvas.height;
+      if (inside) 
+          addElementAt(tool, c.x, c.y);
+
       setGhost(null);
-      onPalettePointerCanvas(null);
+      onPalettePointerCanvas();
     };
 
     window.addEventListener("esl:drop-element", handler);
@@ -78,27 +84,36 @@ export function KonvaLabelRenderer({
     };
   }, [stageRef])
 
-  const setShapeRef = useCallback((id: string) => {
-    return (node: Konva.Node | null) => {
-      shapeRefs.current[id] = node;
-    };
+  // panning (panX and Y stored in EditorContext, is applied to the Group konva element's x and y, child component position relative to group)
+  const isPanning = useRef(false);
+  const panStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+
+  const endPan = useCallback(() => {
+    isPanning.current = false;
   }, []);
 
-  const selectedSet = useMemo(
-    () => new Set(selectedElementIds),
-    [selectedElementIds],
-  );
+  const startPan = useCallback((x: number, y: number) => {
+    if (paletteTool) return;
+    isPanning.current = true;
+    panStart.current = {
+      x: x,
+      y: y,
+      panX: viewport.panX,
+      panY: viewport.panY,
+    };
+  }, [paletteTool, viewport.panX, viewport.panY])
 
-  useEffect(() => {
-    const tr = trRef.current;
-    if (!tr) return;
-    const nodes = selectedElementIds
-      .map((id) => shapeRefs.current[id])
-      .filter((n): n is Konva.Node => Boolean(n));
-    tr.nodes(nodes);
-    tr.getLayer()?.batchDraw();
-  }, [selectedElementIds, elements]);
+  // pan when holding down on stage background or canvas background
+  const onStageMouseDown = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+    if(e.target.name() !== "label-bg" && e.target.name() !== "stage") return;
+    startPan(e.evt.clientX, e.evt.clientY);
+  }, [startPan]);
 
+  const onStageMouseUp = useCallback(() => {
+    endPan();
+  }, [endPan])
+
+  // pan when scrolling
   const handleWheel = useCallback(
     (e: Konva.KonvaEventObject<WheelEvent>) => {
       e.evt.preventDefault();
@@ -116,37 +131,19 @@ export function KonvaLabelRenderer({
       });
       const newPanX = pointer.x - mouseTo.x * newScale;
       const newPanY = pointer.y - mouseTo.y * newScale;
-      onViewportChange({
+      setViewport({
         scale: newScale,
         panX: newPanX,
         panY: newPanY,
       });
     },
-    [onViewportChange, viewport],
+    [setViewport, viewport],
   );
 
-  const isPanning = useRef(false);
-  const panStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
-
-  const onBgMouseDown = useCallback(
-    (e: Konva.KonvaEventObject<MouseEvent>) => {
-      if (e.target.name() !== "label-bg") return;
-      if (paletteTool) return;
-      isPanning.current = true;
-      panStart.current = {
-        x: e.evt.clientX,
-        y: e.evt.clientY,
-        panX: viewport.panX,
-        panY: viewport.panY,
-      };
-    },
-    [paletteTool, viewport.panX, viewport.panY],
-  );
-
+  // set pan in EditorContext if isPanning or render ghost element if paletteTool set
   const onStageMouseMove = useCallback(
     (e: Konva.KonvaEventObject<MouseEvent>) => {
       const stage = e.target.getStage();
-      //console.log("onStageMouseMove", stage);
       if (!stage) return;
       const p = stage.getPointerPosition();
       if (!p) return;
@@ -158,7 +155,7 @@ export function KonvaLabelRenderer({
       if (isPanning.current) {
         const dx = e.evt.clientX - panStart.current.x;
         const dy = e.evt.clientY - panStart.current.y;
-        onViewportChange({
+        setViewport({
           ...viewport,
           panX: panStart.current.panX + dx,
           panY: panStart.current.panY + dy,
@@ -175,10 +172,10 @@ export function KonvaLabelRenderer({
           c.y <= canvas.height;
         if (inside) {
           setGhost({ x: c.x, y: c.y });
-          onPalettePointerCanvas(c);
+          onPalettePointerCanvas();
         } else {
           setGhost(null);
-          onPalettePointerCanvas(null);
+          onPalettePointerCanvas();
         }
       }
     },
@@ -186,27 +183,59 @@ export function KonvaLabelRenderer({
       canvas.height,
       canvas.width,
       onPalettePointerCanvas,
-      onViewportChange,
+      setViewport,
       paletteTool,
       viewport,
     ],
   );
 
-  const endPan = useCallback(() => {
-    isPanning.current = false;
+  // elements
+  const elementRefs = useRef<Record<string, Konva.Node | null>>({}); // ref of all rendered elements, used when rendering transformer over selected elements
+  const transformerRef = useRef<Konva.Transformer>(null);
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+
+  // called when elements generated initially
+  const setElementRef = useCallback((id: string) => {
+    return (node: Konva.Node | null) => {
+      elementRefs.current[id] = node;
+    };
   }, []);
 
-  const onBgClick = useCallback(
+  // Set of selected element id's array
+  const selectedSet = useMemo(
+    () => new Set(selectedElementIds),
+    [selectedElementIds],
+  );
+
+  const resizableElementsSelected = useMemo(() => {
+    return elements.some(el => selectedElementIds.includes(el.id) && el.type != "text");
+  }, [elements, selectedElementIds])
+
+  // draw transformer over selected elements
+  useEffect(() => {
+    const tr = transformerRef.current;
+    if (!tr) return;
+    const nodes = selectedElementIds // get selected elements as konva nodes
+      .map((id) => elementRefs.current[id])
+      .filter((n): n is Konva.Node => Boolean(n));
+
+    tr.nodes(nodes);
+    tr.getLayer()?.batchDraw(); // better optimized version of draw (works well with grouped elements)
+  }, [selectedElementIds, elements]);
+
+  // clear selected elements on canvas click (label background)
+  const onCanvasClick = useCallback(
     (e: Konva.KonvaEventObject<MouseEvent>) => {
       if (e.target.name() !== "label-bg") return;
       if (paletteTool) return;
-      onSelectElements([], false);
+      selectElements([], false);
     },
-    [onSelectElements, paletteTool],
+    [selectElements, paletteTool],
   );
 
+  // apply updates from transform of selected elements
   const onTransformEnd = useCallback(() => {
-    const tr = trRef.current;
+    const tr = transformerRef.current;
     if (!tr) return;
     const updates = tr.nodes().map((node) => {
       const scaleX = node.scaleX();
@@ -226,8 +255,23 @@ export function KonvaLabelRenderer({
         rotation: node.rotation(),
       };
     });
-    if (updates.length) onElementsTransformCommit(updates);
-  }, [onElementsTransformCommit]);
+    if (updates.length) updateElementsGeometry(updates, true);
+  }, [updateElementsGeometry]);
+
+
+
+  const onElementDragCommit = useCallback(
+    (id: string, x: number, y: number) => {
+      const el = elements.find((e) => e.id === id);
+      if (!el) return;
+      updateElement(
+        id,
+        { x, y, width: el.width, height: el.height, rotation: el.rotation },
+        true,
+      );
+    },
+    [elements, updateElement],
+  );
 
   return (
     <>
@@ -247,16 +291,18 @@ export function KonvaLabelRenderer({
     }
     <Stage
       ref={stageRef}
+      name="stage"
       width={stageWidth}
       height={stageHeight}
       onWheel={handleWheel}
       onMouseMove={onStageMouseMove}
-      onMouseUp={(ev) => { endPan(); }}
+      onMouseUp={onStageMouseUp}
+      onMouseDown={onStageMouseDown}
       onMouseLeave={() => {
         endPan();
         if (paletteTool) {
           setGhost(null);
-          onPalettePointerCanvas(null);
+          onPalettePointerCanvas();
         }
       }}
       className="bg-zinc-100 dark:bg-zinc-900"
@@ -284,17 +330,16 @@ export function KonvaLabelRenderer({
             shadowBlur={12}
             shadowColor="rgba(0,0,0,0.12)"
             listening
-            onMouseDown={onBgMouseDown}
-            onClick={onBgClick}
+            onClick={onCanvasClick}
           />
           {elements.map((el) => (
-            <KonvaLabelShape
+            <KonvaLabelElement
               key={el.id}
               element={el}
               bindings={bindings}
               isSelected={selectedSet.has(el.id)}
-              shapeRef={setShapeRef(el.id)}
-              onSelect={(additive) => onSelectElements([el.id], additive)}
+              elementRef={setElementRef(el.id)}
+              onSelect={(additive) => selectElements([el.id], additive)}
               onDragEnd={onElementDragCommit}
             />
           ))}
@@ -302,9 +347,9 @@ export function KonvaLabelRenderer({
             <KonvaPaletteGhost type={paletteTool} x={ghost.x} y={ghost.y} />
           ) : null}
           <Transformer
-            ref={trRef}
+            ref={transformerRef}
             rotateEnabled
-            enabledAnchors={[
+            enabledAnchors={resizableElementsSelected ? [
               "top-left",
               "top-center",
               "top-right",
@@ -313,7 +358,7 @@ export function KonvaLabelRenderer({
               "bottom-left",
               "bottom-center",
               "bottom-right",
-            ]}
+            ] : []}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 8 || newBox.height < 8) return oldBox;
               return newBox;

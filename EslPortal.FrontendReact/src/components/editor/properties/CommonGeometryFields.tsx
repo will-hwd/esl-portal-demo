@@ -2,7 +2,7 @@ import type { LabelElement } from "../../../types/elements";
 import { useEditorContext } from "../../../useEditorContext";
 
 export function CommonGeometryFields({ element }: { element: LabelElement }) {
-  const { updateElement } = useEditorContext();
+  const { updateElement, sendToBack, sendToFront } = useEditorContext();
 
   const patchNum = (key: keyof LabelElement, raw: string) => {
     const n = Number.parseFloat(raw);
@@ -12,6 +12,21 @@ export function CommonGeometryFields({ element }: { element: LabelElement }) {
 
   return (
     <div className="grid grid-cols-2 gap-2">
+      <div className="col-span-2 flex gap-2 mt-2">
+        <button
+          onClick={sendToFront}
+          className="flex-1 rounded bg-zinc-200 px-2 py-1 text-xs hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
+        >
+          Bring to Front
+        </button>
+
+        <button
+          onClick={sendToBack}
+          className="flex-1 rounded bg-zinc-200 px-2 py-1 text-xs hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
+        >
+          Send to Back
+        </button>
+      </div>
       {(
         [
           ["x", element.x],

@@ -16,8 +16,6 @@ export interface CanvasSettings {
 
 export type DropEventDetail = {
   tool: ElementType;
-  x: number;
-  y: number;
 };
 
 const EditorContext = createContext<ReturnType<typeof useEditorContextValue> | null>(null);
@@ -38,66 +36,58 @@ export function EditorContextProvider({ children }: { children: ReactNode }) {
 }
 
 function useEditorContextValue() {
-  
 
-  // move position debugging
-  const [mouse, setMouse] = useState({ x: 0, y: 0 });
+  // article bindings - key value Record of property and values, maps to article json (product.name, product.price etc)
+  const bindings = useMemo(() => flattenToBindings(MOCK_ARTICLE), []);  
 
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      setMouse({
-        x: e.clientX,
-        y: e.clientY,
-      });
-    };
-
-    window.addEventListener("pointermove", onMove);
-    return () => window.removeEventListener("pointermove", onMove);
-  }, []);
-
-  // elements
-  const [elements, setElements] = useState<LabelElement[]>([]); // 
-  const elementsRef = useRef(elements);
-
-  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
-
-  const [canvas, setCanvas] = useState<CanvasSettings>({
-    width: 400,
-    height: 280,
-    background: "#ffffff",
-  });
-
-  const [viewport, setViewportState] = useState<ViewportModel>({
-    scale: 1,
-    panX: 40,
-    panY: 32,
-  });
-
-  const [paletteTool, setPaletteTool] = useState<ElementType | null>(null);
-  const [past, setPast] = useState<EditorHistorySnapshot[]>([]);
-  const [future, setFuture] = useState<EditorHistorySnapshot[]>([]);
-
-  
+  // history (undo / redo)
+  const [past, setPast] = useState<EditorHistorySnapshot[]>([]); // array of snapshots, each snapshot is copy of elements state, used by undo
   const pastRef = useRef(past);
-  const futureRef = useRef(future);
-  useEffect(() => {
-    elementsRef.current = elements;
-  }, [elements]);
+
   useEffect(() => {
     pastRef.current = past;
   }, [past]);
+
+  const [future, setFuture] = useState<EditorHistorySnapshot[]>([]); // used by redo
+  const futureRef = useRef(future);
+  
   useEffect(() => {
     futureRef.current = future;
   }, [future]);
 
-  const clipboardRef = useRef<LabelElement[] | null>(null);
+  const canUndo = past.length > 0;
+  const canRedo = future.length > 0;
 
-  const bindings = useMemo(() => flattenToBindings(MOCK_ARTICLE), []);
+  const undo = useCallback(() => {
+    const p = pastRef.current;
+    if (!p.length) return;
+    const prevSnap = p[p.length - 1];
+    setFuture((f) => [{ elements: elementsRef.current }, ...f]);
+    setElements(prevSnap.elements);
+    setSelectedElementIds([]);
+    setPast(p.slice(0, -1));
+  }, []);
 
+  const redo = useCallback(() => {
+    const f = futureRef.current;
+    if (!f.length) return;
+    const [head, ...rest] = f;
+    setPast((p) => pushPast(p, { elements: elementsRef.current }));
+    setElements(head.elements);
+    setSelectedElementIds([]);
+    setFuture(rest);
+  }, []);
+
+  // save changes to history stack (for undo / redo)
   const snapshot = useCallback(
     (): EditorHistorySnapshot => ({ elements: elementsRef.current }),
     [],
   );
+
+  const commitHistoryOnly = useCallback(() => {
+    setPast((p) => pushPast(p, snapshot()));
+    setFuture([]);
+  }, [snapshot]);
 
   const applyElements = useCallback(
     (next: LabelElement[], recordHistory: boolean) => {
@@ -110,6 +100,55 @@ function useEditorContextValue() {
     [snapshot],
   );
 
+  // label elements (adding, updating, moving and resizing)
+  const [elements, setElements] = useState<LabelElement[]>([]); // these are rendered to EditorPage.tsx and stored in 
+  const elementsRef = useRef(elements);
+  useEffect(() => {
+    elementsRef.current = elements;
+  }, [elements]);
+
+  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
+
+  const [canvas, setCanvas] = useState<CanvasSettings>({
+    width: 400,
+    height: 280,
+    background: "#ffffff",
+  });
+
+  const updateCanvas = useCallback((patch: Partial<CanvasSettings>) => {
+    setCanvas((c) => ({ ...c, ...patch }));
+  }, []);
+
+  const [viewport, setViewportState] = useState<ViewportModel>({
+    scale: 1,
+    panX: 40,
+    panY: 32,
+  });
+
+  const setViewport = useCallback((v: ViewportModel) => {
+    setViewportState(v);
+  }, []);
+
+  const [paletteTool, setPaletteTool] = useState<ElementType | null>(null);
+
+  // create elements by dropping them onto the canvas and dispatching an event to KonvaLabelRenderer
+  useEffect(() => {
+    if (!paletteTool) return;
+    //console.log("selected", paletteTool);
+    const onUp = (ev: PointerEvent) => {
+
+      // dispatch drop event to Konva renderer (this avoids relying on Konva's onMouseUp which triggers after we've cleared paletteTool)
+      window.dispatchEvent(new CustomEvent<DropEventDetail>("esl:drop-element", {
+        detail: { tool: paletteTool }
+      }));
+
+      setPaletteTool(null);
+      //console.log("unset", paletteTool);
+    };
+    window.addEventListener("pointerup", onUp, false);
+    return () => window.removeEventListener("pointerup", onUp, false);
+  }, [paletteTool]);
+
   const selectElements = useCallback((ids: string[], additive: boolean) => {
     if (!additive) {
       setSelectedElementIds(ids);
@@ -120,16 +159,7 @@ function useEditorContextValue() {
       for (const id of ids) set.add(id);
       return [...set];
     });
-  }, []);
-
-  const updateCanvas = useCallback((patch: Partial<CanvasSettings>) => {
-    setCanvas((c) => ({ ...c, ...patch }));
-  }, []);
-
-  const commitHistoryOnly = useCallback(() => {
-    setPast((p) => pushPast(p, snapshot()));
-    setFuture([]);
-  }, [snapshot]);
+  }, []);  
 
   const updateElement = useCallback(
     (id: string, patch: Partial<LabelElement>, recordHistory = true) => {
@@ -208,31 +238,10 @@ function useEditorContextValue() {
     [applyElements, selectedElementIds],
   );
 
-  const setViewport = useCallback((v: ViewportModel) => {
-    setViewportState(v);
-  }, []);
-
   const onPalettePointerCanvas = useCallback(() => {}, []);
 
-  const undo = useCallback(() => {
-    const p = pastRef.current;
-    if (!p.length) return;
-    const prevSnap = p[p.length - 1];
-    setFuture((f) => [{ elements: elementsRef.current }, ...f]);
-    setElements(prevSnap.elements);
-    setSelectedElementIds([]);
-    setPast(p.slice(0, -1));
-  }, []);
-
-  const redo = useCallback(() => {
-    const f = futureRef.current;
-    if (!f.length) return;
-    const [head, ...rest] = f;
-    setPast((p) => pushPast(p, { elements: elementsRef.current }));
-    setElements(head.elements);
-    setSelectedElementIds([]);
-    setFuture(rest);
-  }, []);
+  // copy json to clipboard for state persistence
+  const clipboardRef = useRef<LabelElement[] | null>(null);
 
   const copySelection = useCallback(() => {
     const sel = new Set(selectedElementIds);
@@ -257,6 +266,13 @@ function useEditorContextValue() {
     setSelectedElementIds(shifted.map((e) => e.id));
   }, [applyElements]);
 
+  interface EditorState {
+    elements: LabelElement[]
+    canvas: CanvasSettings
+    selectedElementIds: string[]
+    viewport: ViewportModel
+  };
+
   const copyJsonToClipboard = useCallback(async () => {
     const doc = {
       elements: elementsRef.current,
@@ -267,25 +283,69 @@ function useEditorContextValue() {
     await navigator.clipboard.writeText(JSON.stringify(doc, null, 2));
   }, [canvas, selectedElementIds, viewport]);
 
+  const pasteJsonFromClipboard = useCallback(async () => {
+    const json = await navigator.clipboard.readText()
+    try{
+      const state = JSON.parse(json) as EditorState;
+      if(state == null){
+        return;
+      }
+      if(state.canvas){
+        setCanvas(state.canvas);
+      }
+      if(state.elements){
+        setElements(state.elements);
+      }
+      if(state.selectedElementIds){
+        setSelectedElementIds(state.selectedElementIds);
+      }
+      if(state.viewport){
+        setViewport(state.viewport);
+      }
+    } catch(err){
+      console.log("Unable to paste json", err);
+    }
+  }, [setCanvas, setElements, setSelectedElementIds, setViewport]);
+
+  // capture mouse position for debugging
+  const [mouse, setMouse] = useState({ x: 0, y: 0 });
+
   useEffect(() => {
-    if (!paletteTool) return;
-    //console.log("selected", paletteTool);
-    const onUp = (ev: PointerEvent) => {
-
-      // dispatch drop event to Konva renderer (this avoids relying on Konva's onMouseUp which triggers after we've cleared paletteTool)
-      window.dispatchEvent(new CustomEvent<DropEventDetail>("esl:drop-element", {
-        detail: { tool: paletteTool, x: ev.clientX, y: ev.clientY }
-      }));
-
-      setPaletteTool(null);
-      //console.log("unset", paletteTool);
+    const onMove = (e: PointerEvent) => {
+      setMouse({
+        x: e.clientX,
+        y: e.clientY,
+      });
     };
-    window.addEventListener("pointerup", onUp, false);
-    return () => window.removeEventListener("pointerup", onUp, false);
-  }, [paletteTool]);
 
-  const canUndo = past.length > 0;
-  const canRedo = future.length > 0;
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+
+  // send elements to back / front
+  const sendToFront = useCallback(() => {
+    if (!selectedElementIds.length) return;
+
+    const selected = new Set(selectedElementIds);
+    const prev = elementsRef.current;
+
+    const nonSelected = prev.filter(e => !selected.has(e.id));
+    const selectedEls = prev.filter(e => selected.has(e.id));
+
+    applyElements([...nonSelected, ...selectedEls], true);
+  }, [applyElements, selectedElementIds]);
+
+  const sendToBack = useCallback(() => {
+    if (!selectedElementIds.length) return;
+
+    const selected = new Set(selectedElementIds);
+    const prev = elementsRef.current;
+
+    const nonSelected = prev.filter(e => !selected.has(e.id));
+    const selectedEls = prev.filter(e => selected.has(e.id));
+
+    applyElements([...selectedEls, ...nonSelected], true);
+  }, [applyElements, selectedElementIds]);
 
   return {
     elements,
@@ -309,9 +369,13 @@ function useEditorContextValue() {
     copySelection,
     pasteClipboard,
     copyJsonToClipboard,
+    pasteJsonFromClipboard,
     commitHistoryOnly,
     canUndo,
     canRedo,
-    mouse
+    mouse,
+
+    sendToBack,
+    sendToFront
   };
 }

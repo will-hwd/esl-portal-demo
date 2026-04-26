@@ -7,6 +7,7 @@ export function EditorToolbar() {
     copySelection,
     pasteClipboard,
     copyJsonToClipboard,
+    pasteJsonFromClipboard,
     canUndo,
     canRedo,
   } = useEditorContext();
@@ -52,6 +53,13 @@ export function EditorToolbar() {
         className="rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-100"
       >
         Copy JSON state
+      </button>
+      <button
+        type="button"
+        onClick={() => void pasteJsonFromClipboard()}
+        className="rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-100"
+      >
+        Paste JSON state
       </button>
       <span className="ml-auto hidden text-xs text-zinc-500 sm:inline">
         Ctrl+Z / Ctrl+Y · Ctrl+C / Ctrl+V · Del · Arrows (Shift = 10px)

@@ -6,19 +6,9 @@ import { ElementPalette } from "./ElementPalette";
 import { PropertiesPanel } from "./PropertiesPanel";
 
 export function EditorPage() {
+  
+
   const {
-    elements,
-    canvas,
-    selectedElementIds,
-    bindings,
-    paletteTool,
-    viewport,
-    selectElements,
-    updateElement,
-    updateElementsGeometry,
-    addElementAt,
-    setViewport,
-    onPalettePointerCanvas,
     deleteSelected,
     moveSelectedBy,
     copySelection,
@@ -46,18 +36,7 @@ export function EditorPage() {
     return () => ro.disconnect();
   }, []);
 
-  const onElementDragCommit = useCallback(
-    (id: string, x: number, y: number) => {
-      const el = elements.find((e) => e.id === id);
-      if (!el) return;
-      updateElement(
-        id,
-        { x, y, width: el.width, height: el.height, rotation: el.rotation },
-        true,
-      );
-    },
-    [elements, updateElement],
-  );
+ 
 
   const arrowBurst = useRef(false);
 
@@ -177,22 +156,8 @@ export function EditorPage() {
           className="relative min-h-0 min-w-0 bg-zinc-100 dark:bg-zinc-950"
         >
           <KonvaLabelRenderer
-            elements={elements}
-            canvas={canvas}
-            selectedElementIds={selectedElementIds}
-            bindings={bindings}
-            paletteTool={paletteTool}
-            viewport={viewport}
             stageWidth={stageSize.w}
             stageHeight={stageSize.h}
-            onSelectElements={selectElements}
-            onElementDragCommit={onElementDragCommit}
-            onElementsTransformCommit={(u) =>
-              updateElementsGeometry(u, true)
-            }
-            onViewportChange={setViewport}
-            onDropFromPalette={addElementAt}
-            onPalettePointerCanvas={onPalettePointerCanvas}
           />
         </div>
         <PropertiesPanel />

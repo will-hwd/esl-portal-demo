@@ -23,7 +23,7 @@ export interface KonvaLabelShapeProps {
   isSelected: boolean;
   onSelect: (additive: boolean) => void;
   onDragEnd: (id: string, x: number, y: number) => void;
-  shapeRef: (node: Konva.Node | null) => void;
+  elementRef: (node: Konva.Node | null) => void;
 }
 
 function KonvaImageWithUrl({
@@ -68,13 +68,13 @@ function KonvaImageWithUrl({
   );
 }
 
-export function KonvaLabelShape({
+export function KonvaLabelElement({
   element: el,
   bindings,
   isSelected,
   onSelect,
   onDragEnd,
-  shapeRef,
+  elementRef,
 }: KonvaLabelShapeProps) {
   const onClickShape = (e: Konva.KonvaEventObject<MouseEvent>) => {
     e.cancelBubble = true;
@@ -91,8 +91,8 @@ export function KonvaLabelShape({
     name: el.id,
     x: el.x,
     y: el.y,
-    width: el.width,
-    height: el.height,
+    width: (el as any).width,
+    height: (el as any).height,
     rotation: el.rotation,
     draggable: true,
     onClick: onClickShape,
@@ -101,7 +101,7 @@ export function KonvaLabelShape({
       onSelect(false);
     },
     onDragEnd: onDragEndShape,
-    ref: shapeRef,
+    ref: elementRef,
   };
 
   if (el.type === "rectangle") {
@@ -125,7 +125,8 @@ export function KonvaLabelShape({
         {...base}
         text={resolved || " "}
         fill={fill}
-        fontSize={Math.min(22, Math.max(10, el.height * 0.55))}
+        width={undefined}
+        fontSize={el.fontSize || 16}
         verticalAlign="middle"
         padding={4}
         shadowColor={isSelected ? "rgba(99,102,241,0.35)" : undefined}
