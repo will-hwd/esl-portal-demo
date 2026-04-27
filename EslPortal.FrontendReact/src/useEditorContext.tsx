@@ -89,16 +89,13 @@ function useEditorContextValue() {
     setFuture([]);
   }, [snapshot]);
 
-  const applyElements = useCallback(
-    (next: LabelElement[], recordHistory: boolean) => {
-      if (recordHistory) {
-        setPast((p) => pushPast(p, snapshot()));
-        setFuture([]);
-      }
-      setElements(next);
-    },
-    [snapshot],
-  );
+  const applyElements = useCallback((next: LabelElement[], recordHistory: boolean) => {
+    if (recordHistory) {
+      setPast((p) => pushPast(p, snapshot()));
+      setFuture([]);
+    }
+    setElements(next);
+  }, [snapshot]);
 
   // label elements (adding, updating, moving and resizing)
   const [elements, setElements] = useState<LabelElement[]>([]); // these are rendered to EditorPage.tsx and stored in 
@@ -173,46 +170,40 @@ function useEditorContextValue() {
     [applyElements],
   );
 
-  const updateElementsGeometry = useCallback(
-    (
-      updates: Array<{
-        id: string;
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        rotation: number;
-      }>,
-      recordHistory = true,
-    ) => {
-      const prev = elementsRef.current;
-      const map = new Map(updates.map((u) => [u.id, u]));
-      const next = prev.map((el) => {
-        const u = map.get(el.id);
-        if (!u) return el;
-        return {
-          ...el,
-          x: u.x,
-          y: u.y,
-          width: u.width,
-          height: u.height,
-          rotation: u.rotation,
-        } as LabelElement;
-      });
-      applyElements(next, recordHistory);
-    },
-    [applyElements],
-  );
+  const updateElementsGeometry = useCallback((
+    updates: Array<{
+      id: string;
+      x: number;
+      y: number;
+      width?: number;
+      height?: number;
+      rotation: number;
+    }>, 
+    recordHistory = true
+  ) => {
+    const prev = elementsRef.current;
+    const map = new Map(updates.map((u) => [u.id, u]));
+    const next = prev.map((el) => {
+      const u = map.get(el.id);
+      if (!u) return el;
+      return {
+        ...el,
+        x: u.x,
+        y: u.y,
+        width: u.width,
+        height: u.height,
+        rotation: u.rotation,
+      } as LabelElement;
+    });
+    applyElements(next, recordHistory);
+  }, [applyElements]);
 
-  const addElementAt = useCallback(
-    (type: ElementType, x: number, y: number) => {
-      const el = createDefaultElement(type, { x, y });
+  const addElementAt = useCallback((type: ElementType, x: number, y: number) => {
+    const el = createDefaultElement(type, { x, y });
     applyElements([...elementsRef.current, el], true);
     setSelectedElementIds([el.id]);
     setPaletteTool(null);
-  },
-    [applyElements],
-  );
+  }, [applyElements]);
 
   const deleteSelected = useCallback(() => {
     if (!selectedElementIds.length) return;

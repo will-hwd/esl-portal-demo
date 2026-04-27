@@ -1,37 +1,139 @@
 {
-  "version": "1",
-  "width": 400,
-  "height": 200,
-  "background": "#ffffff",
   "elements": [
     {
+      "id": "ee6c5bcb-3236-422f-8e4c-40e9101edf3f",
+      "type": "rectangle",
+      "x": -7.723774893612955,
+      "y": -54.72196043297264,
+      "width": 426.35919986623946,
+      "height": 112.10020320291578,
+      "rotation": 0,
+      "fill": "#e5e7eb",
+      "stroke": "#9ca3af",
+      "strokeWidth": 1
+    },
+    {
+      "id": "98d1c1e5-5fc6-402f-8f8a-796813d3b184",
       "type": "text",
-      "binding": "product.price",
-      "box": { "x": 0, "y": 0, "width": 200, "height": 100 },
-      "style": {
-        "fontFamily": "Arial",
-        "fontWeight": "bold",
-        "letterSpacing": 0
-      },
-      "fit": {
-        "mode": "shrink-to-fit",
-        "maxFontSize": 48,
-        "minFontSize": 10,
-        "step": 1,
-        "multiline": false
+      "x": 134.5,
+      "y": 17,
+      "fontSize": 16,
+      "rotation": 0,
+      "content": "330 ML",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
       }
     },
     {
+      "id": "a5ccf63c-c14b-419b-a3f1-d2729a21aa56",
       "type": "text",
-      "binding": "product.price",
-      "box": { "x": 0, "y": 100, "width": 200, "height": 100 },
-      "style": {
-        "fontFamily": "Arial",
-        "fontWeight": "bold"
-      },
-      "transform": {
-        "fitMode": "stretch"
+      "x": 31.5,
+      "y": 18,
+      "fontSize": 16,
+      "rotation": 0,
+      "content": "Coca-Cola",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
+      }
+    },
+    {
+      "id": "eec39a07-a974-462a-8b6e-1a94b488e6b8",
+      "type": "image",
+      "x": 25.5,
+      "y": 88,
+      "width": 100,
+      "height": 100,
+      "rotation": 0,
+      "srcBindingKey": "https://picsum.photos/seed/esl-demo/200/200"
+    },
+    {
+      "id": "24514a52-7050-4660-bc26-35ca0c6bd5aa",
+      "type": "text",
+      "x": 24.5,
+      "y": 224,
+      "fontSize": 16,
+      "rotation": 0,
+      "content": "8490000000996",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
+      }
+    },
+    {
+      "id": "35da4310-7c25-4f81-979d-4990f713af51",
+      "type": "image",
+      "x": 195.86138613861377,
+      "y": 221.63366336633624,
+      "width": 172.27722772277244,
+      "height": 26.7326732673265,
+      "rotation": 0,
+      "srcBindingKey": "product.imageUrl",
+      "imageType": "barcode",
+      "barcodeType": "CODE128"
+    },
+    {
+      "id": "e626c41f-ca4e-4185-a57c-7ca9378589dc",
+      "type": "text",
+      "x": 263.5,
+      "y": 136,
+      "fontSize": 49,
+      "rotation": 0,
+      "content": "4.99",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
+      }
+    },
+    {
+      "id": "96f51556-a311-4556-be9b-0d4c4b073574",
+      "type": "text",
+      "x": 240.5,
+      "y": 161,
+      "fontSize": 16,
+      "rotation": 0,
+      "content": "$",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
+      }
+    },
+    {
+      "id": "b919f3e7-c38b-4013-91ee-2e15a7b635a1",
+      "type": "text",
+      "x": 321.5,
+      "y": 109,
+      "fontSize": 16,
+      "rotation": 0,
+      "content": "20%",
+      "dataType": "price",
+      "format": "0.00",
+      "conditionalFormatting": {
+        "highlightNegativePrice": false,
+        "negativeColor": "#dc2626"
       }
     }
-  ]
+  ],
+  "canvas": {
+    "width": 400,
+    "height": 280,
+    "background": "#ffffff"
+  },
+  "selectedElementIds": [],
+  "viewport": {
+    "scale": 1,
+    "panX": 31,
+    "panY": 42
+  }
 }

@@ -34,7 +34,7 @@ export function CommonGeometryFields({ element }: { element: LabelElement }) {
           ["width", element.width],
           ["height", element.height],
         ] as const
-      ).map(([k, v]) => (
+      ).filter(r => r[1] != undefined).map(([k, v]) => ( // filter out undefined values i.e. width and height if Text element, text size controlled by fontSize and content
         <label
           key={k}
           className="flex flex-col gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300"

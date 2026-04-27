@@ -1,4 +1,6 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 class Program
 {
@@ -6,13 +8,15 @@ class Program
     {
         var baseDir = AppDomain.CurrentDomain.BaseDirectory;
         var json = File.ReadAllText(Path.Combine(baseDir, "template.json"));
-        var template = JsonSerializer.Deserialize<Template>(
-            json,
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            }
-        )!;
+
+        var options = new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+            AllowOutOfOrderMetadataProperties = true
+        };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+
+        var template = JsonSerializer.Deserialize<Template>(json, options)!;
 
         var product = new Product
         {

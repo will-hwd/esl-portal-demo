@@ -1,4 +1,4 @@
-import { Group, Image as KonvaImage, Rect, Text } from "react-konva";
+import { Group, Image as KonvaImage, Rect, Text, type KonvaNodeComponent } from "react-konva";
 import type Konva from "konva";
 import type { LabelElement } from "../../types/elements";
 import type { AvailableBindings } from "../../editor/bindings";
@@ -102,7 +102,7 @@ export function KonvaLabelElement({
     },
     onDragEnd: onDragEndShape,
     ref: elementRef,
-  };
+  } as Partial<KonvaNodeComponent<Konva.Node, Konva.NodeConfig>>;
 
   if (el.type === "rectangle") {
     return (
@@ -126,6 +126,7 @@ export function KonvaLabelElement({
         text={resolved || " "}
         fill={fill}
         width={undefined}
+        height={undefined}
         fontSize={el.fontSize || 16}
         verticalAlign="middle"
         padding={4}

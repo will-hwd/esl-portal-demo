@@ -65,10 +65,12 @@ export function KonvaLabelRenderer({
 
       const p = stageRef.current?.getPointerPosition();
       if(!p){
+        console.log("Unable to get stage pointer position")
         return;
       }
 
       const c = stageToCanvas(p.x, p.y, viewport);
+      //console.log("Dropping", tool, "at stage pos", p.x, p.y, "translated to canvas", c.x, c.y)
       const inside = c.x >= 0 && c.y >= 0 && c.x <= canvas.width && c.y <= canvas.height;
       if (inside) 
           addElementAt(tool, c.x, c.y);
@@ -82,7 +84,7 @@ export function KonvaLabelRenderer({
     return () => {
       window.removeEventListener("esl:drop-element", handler);
     };
-  }, [stageRef])
+  }, [stageRef, viewport, canvas])
 
   // panning (panX and Y stored in EditorContext, is applied to the Group konva element's x and y, child component position relative to group)
   const isPanning = useRef(false);
@@ -190,7 +192,7 @@ export function KonvaLabelRenderer({
   );
 
   // elements
-  const elementRefs = useRef<Record<string, Konva.Node | null>>({}); // ref of all rendered elements, used when rendering transformer over selected elements
+  const elementRefs = useRef<Record<string, Konva.Node | null>>({}); // ref of all rendered Konva nodes (elements), used when rendering transformer over selected elements
   const transformerRef = useRef<Konva.Transformer>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
 
@@ -223,6 +225,18 @@ export function KonvaLabelRenderer({
     tr.getLayer()?.batchDraw(); // better optimized version of draw (works well with grouped elements)
   }, [selectedElementIds, elements]);
 
+  // set initial width and height if not present (for text, after render get calculated size)
+  useEffect(() => {
+    for(const element of elements){
+      if(!element.width || !element.height){
+        const node = elementRefs.current[element.id];
+        const width = node?.width();
+        const height = node?.height();
+        //console.log(element.type, "element", element.id, "has no width or height, node dims set to", width, height);        
+      }
+    }
+  }, [elements]);
+
   // clear selected elements on canvas click (label background)
   const onCanvasClick = useCallback(
     (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -238,12 +252,14 @@ export function KonvaLabelRenderer({
     const tr = transformerRef.current;
     if (!tr) return;
     const updates = tr.nodes().map((node) => {
+      const element = elements.find(e => e.id == node.id());
+
       const scaleX = node.scaleX();
       const scaleY = node.scaleY();
       node.scaleX(1);
       node.scaleY(1);
-      const w = Math.max(8, node.width() * scaleX);
-      const h = Math.max(8, node.height() * scaleY);
+      const w = element?.width ? Math.max(8, node.width() * scaleX) : undefined;
+      const h = element?.height ? Math.max(8, node.height() * scaleY) : undefined;
       node.width(w);
       node.height(h);
       return {
@@ -256,7 +272,7 @@ export function KonvaLabelRenderer({
       };
     });
     if (updates.length) updateElementsGeometry(updates, true);
-  }, [updateElementsGeometry]);
+  }, [updateElementsGeometry, elements]);
 
 
 
